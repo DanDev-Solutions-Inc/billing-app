@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@lib/supabase/server";
 import { AuthState } from "@interfaces/forms/AuthState";
+import { safeNextPath } from "@utils/safe-next-path";
 
 const readCredentials = (formData: FormData) => ({
   email: String(formData.get("email") ?? "").trim(),
@@ -23,7 +24,7 @@ export const login = async (
   if (error) return { error: error.message };
 
   revalidatePath("/", "layout");
-  redirect("/dashboard");
+  redirect(safeNextPath(formData.get("next")?.toString()));
 };
 
 export const signup = async (
@@ -113,14 +114,17 @@ export const updatePassword = async (
   return { message: "Password updated." };
 };
 
-export const signInWithGoogle = async () => {
+export const signInWithGoogle = async (next?: string) => {
   const headerList = await headers();
   const origin = `${headerList.get("x-forwarded-proto") ?? "https"}://${headerList.get("host")}`;
+
+  const callback = new URL("/auth/callback", origin);
+  if (next) callback.searchParams.set("next", safeNextPath(next));
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${origin}/auth/callback` },
+    options: { redirectTo: callback.toString() },
   });
   if (error || !data.url) redirect("/login?error=oauth");
   redirect(data.url);

@@ -9,7 +9,14 @@ import { CredentialsFormValues } from "@interfaces/forms/CredentialsFormValues";
 
 const initialValues: CredentialsFormValues = { email: "", password: "" };
 
-export const AuthForm = ({ mode }: { mode: "login" | "signup" }) => {
+export const AuthForm = ({
+  mode,
+  next,
+}: {
+  mode: "login" | "signup";
+  /** Where to land after signing in. Validated server-side. */
+  next?: string;
+}) => {
   const action = mode === "login" ? login : signup;
 
   const formik = useFormik<CredentialsFormValues>({
@@ -19,6 +26,7 @@ export const AuthForm = ({ mode }: { mode: "login" | "signup" }) => {
       const formData = new FormData();
       formData.set("email", values.email);
       formData.set("password", values.password);
+      if (next) formData.set("next", next);
       const result = await action({}, formData);
       if (result?.error) setStatus({ error: result.error });
       else if (result?.message) setStatus({ message: result.message });
@@ -115,7 +123,7 @@ export const AuthForm = ({ mode }: { mode: "login" | "signup" }) => {
 
       <button
         type="button"
-        onClick={() => signInWithGoogle()}
+        onClick={() => signInWithGoogle(next)}
         className="flex items-center justify-center gap-2 rounded-xl border border-glass-border bg-overlay/[0.06] px-4 py-2.5 text-sm font-medium text-foreground backdrop-blur-md transition-colors hover:bg-overlay/[0.12]"
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">

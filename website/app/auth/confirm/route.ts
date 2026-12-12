@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@lib/supabase/server";
+import { safeNextPath } from "@utils/safe-next-path";
 
 // Handles the email-confirmation link Supabase sends on signup.
 // Configure the Supabase "Confirm signup" email template to point at:
@@ -9,7 +10,7 @@ export const GET = async (request: NextRequest) => {
   const { searchParams, origin } = request.nextUrl;
   const token_hash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
-  const next = searchParams.get("next") ?? "/dashboard";
+  const next = safeNextPath(searchParams.get("next"));
 
   if (token_hash && type) {
     const supabase = await createClient();

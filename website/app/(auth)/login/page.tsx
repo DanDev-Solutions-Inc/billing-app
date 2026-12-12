@@ -14,9 +14,9 @@ const ERRORS: Record<string, string> = {
 const LoginPage = async ({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) => {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
   const message = error ? ERRORS[error] : undefined;
 
   return (
@@ -34,7 +34,7 @@ const LoginPage = async ({
           {message}
         </p>
       )}
-      <AuthForm mode="login" />
+      <AuthForm mode="login" next={next} />
     </div>
   );
 };

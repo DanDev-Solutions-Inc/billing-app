@@ -16,6 +16,7 @@ import { CopyField } from "@components/copy-field";
 import { WaveSync } from "@components/wave/wave-sync";
 import { PasswordForm } from "@components/password-form";
 import { TeamInviteForm } from "@components/team-invite-form";
+import { ClaudeConnector } from "@components/settings/claude-connector";
 import { removeMemberAction } from "./team-actions";
 import { BUSINESS } from "@utils/constants";
 
@@ -25,7 +26,7 @@ export const metadata: Metadata = { title: "Settings" };
    unrelated things. Sections are URL state (?tab=) rather than client state:
    linkable, back-button friendly, and a Server Action that revalidates the
    page comes back to the same section instead of resetting to the first. */
-const TABS = ["account", "team", "import"] as const;
+const TABS = ["account", "team", "import", "claude"] as const;
 type SettingsTab = (typeof TABS)[number];
 
 const TAB_META: Record<SettingsTab, { label: string; subtitle: string }> = {
@@ -35,6 +36,10 @@ const TAB_META: Record<SettingsTab, { label: string; subtitle: string }> = {
     label: "Import",
     subtitle: "Ways to get receipts and books into the app.",
   },
+  claude: {
+    label: "Claude",
+    subtitle: "Ask Claude questions about your books.",
+  },
 };
 
 const SettingsPage = async ({
@@ -43,21 +48,22 @@ const SettingsPage = async ({
   searchParams: Promise<{ tab?: string }>;
 }) => {
   const { tab } = await searchParams;
-  const active: SettingsTab = TABS.includes(tab as SettingsTab)
+  const user = await getUserOrRedirect();
+
+  // The Wave import, team management and the Claude connector all act on the
+  // owner's behalf, so only the owner sees them — matching the server-side
+  // guards in the actions.
+  const owner = isOwner(user.email);
+  const visibleTabs = TABS.filter((t) => t !== "claude" || owner);
+  const active: SettingsTab = visibleTabs.includes(tab as SettingsTab)
     ? (tab as SettingsTab)
     : "account";
-
-  const user = await getUserOrRedirect();
 
   // Only the Team tab renders the grants, so only it pays for the query.
   const grants =
     active === "team" ? await listGrants(await createClient()) : [];
 
-  // The Wave import and team management both write on the owner's behalf, so
-  // only the owner sees them — matching the server-side guards in the actions.
-  const owner = isOwner(user.email);
-
-  const tabs = TABS.map((t) => ({
+  const tabs = visibleTabs.map((t) => ({
     key: t,
     label: TAB_META[t].label,
     // "account" is the default, so it's the bare path — no ?tab=account.
@@ -126,6 +132,8 @@ const SettingsPage = async ({
             )}
           </Card>
         )}
+
+        {active === "claude" && <ClaudeConnector />}
 
         {active === "account" && (
           <Card>
