@@ -9,6 +9,9 @@ import { Database } from "@typings/Supabase";
 const PUBLIC_PREFIXES = ["/login", "/signup", "/forgot-password", "/auth"];
 // Route handlers that must run without a UI session (server-to-server).
 const OPEN_API_PREFIXES = ["/api/inbound", "/api/cron", "/api/webhooks"];
+// The Claude connector. /api/mcp checks its own bearer token (lib/mcp/auth.ts)
+// and has to answer 401, not a redirect, for the client to find the sign-in.
+const MCP_PREFIXES = ["/api/mcp", "/.well-known/oauth-protected-resource"];
 
 /**
  * Refreshes the Supabase session cookies on every request and performs an
@@ -18,6 +21,10 @@ const OPEN_API_PREFIXES = ["/api/inbound", "/api/cron", "/api/webhooks"];
  * and getUser(), or token refresh breaks.
  */
 export const updateSession = async (request: NextRequest) => {
+  // No browser session is involved, so skip the cookie refresh entirely.
+  if (MCP_PREFIXES.some((p) => request.nextUrl.pathname.startsWith(p)))
+    return NextResponse.next({ request });
+
   // Resilience: an OAuth `code` that landed on the site root (e.g. a Supabase
   // redirect URL not yet allow-listed, so it fell back to the Site URL) is
   // forwarded to the callback, which exchanges it for a session. Only the root
@@ -66,6 +73,13 @@ export const updateSession = async (request: NextRequest) => {
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    // Connecting Claude starts on the consent page, often signed out. Come back
+    // to it after login, or the authorization_id is lost and so is the attempt.
+    if (pathname === "/oauth/consent") {
+      const next = pathname + request.nextUrl.search;
+      url.search = "";
+      url.searchParams.set("next", next);
+    }
     return NextResponse.redirect(url);
   }
 

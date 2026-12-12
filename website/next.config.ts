@@ -14,6 +14,18 @@ const nextConfig: NextConfig = {
   redirects: async () => [
     { source: "/team", destination: "/settings", permanent: true },
   ],
+  /* The consent page grants access to the books in one click, so it must not be
+     framed (clickjacking), and its URL carries the authorization id. */
+  headers: async () => [
+    {
+      source: "/oauth/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+      ],
+    },
+  ],
   images: {
     remotePatterns: [
       {

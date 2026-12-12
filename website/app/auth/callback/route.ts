@@ -1,11 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@lib/supabase/server";
+import { safeNextPath } from "@utils/safe-next-path";
 
 // OAuth (Google) callback: exchanges the code for a session, then redirects.
 export const GET = async (request: NextRequest) => {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  const next = safeNextPath(searchParams.get("next"));
 
   if (code) {
     const supabase = await createClient();
